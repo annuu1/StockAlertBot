@@ -3,3 +3,5 @@ use*
 *ed.txt
 .env
 venv
+__pycache__/
+*.pyc
