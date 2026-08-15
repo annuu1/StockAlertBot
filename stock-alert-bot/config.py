@@ -58,7 +58,7 @@ def parse_timestamp_to_ist(val: Any) -> Optional[datetime]:
 
 
 def normalize_timeframe(tf: str) -> str:
-    """Normalizes timeframe strings (e.g., 'days/1' -> 'days/1', '1d' -> 'days/1', 'weeks/1' -> 'weeks/1')."""
+    """Normalizes timeframe strings (e.g., 'days/1' -> 'days/1', '1d' -> 'days/1', 'weeks/1' -> 'weeks/1', 'months/6' -> 'months/6')."""
     if not tf:
         return ""
     tf_clean = tf.strip().lower()
@@ -77,6 +77,7 @@ def normalize_timeframe(tf: str) -> str:
         "monthly": "months/1",
         "months/1": "months/1",
         "6mo": "months/6",
+        "6m": "months/6",
         "months/6": "months/6",
         "75m": "75m",
         "15m": "15m",
@@ -91,7 +92,7 @@ async def get_allowed_alert_timeframes(config_collection) -> Tuple[Optional[Set[
     Fetches comma-separated allowed timeframes from config collection.
     Looks for keys: allowed_alert_timeframes, alert_timeframes, market_zone_alert_timeframes, allowedTimeframes.
     Returns (set_of_normalized_allowed_timeframes, raw_config_str).
-    If no config key exists, returns (None, "ALL") so all timeframes send alerts by default.
+    If no config key exists, defaults to the timeframes present in market_zones ("days/1, weeks/1, months/6").
     """
     target_keys = [
         "allowed_alert_timeframes",
@@ -103,7 +104,6 @@ async def get_allowed_alert_timeframes(config_collection) -> Tuple[Optional[Set[
     try:
         doc = await config_collection.find_one({"key": {"$in": target_keys}})
         if not doc:
-            # Fallback: search by regex
             doc = await config_collection.find_one({"key": {"$regex": "timeframe", "$options": "i"}})
 
         if doc and doc.get("value"):
@@ -119,8 +119,10 @@ async def get_allowed_alert_timeframes(config_collection) -> Tuple[Optional[Set[
     except Exception as e:
         logging.warning("Error fetching allowed alert timeframes from config: %s", e)
 
-    logging.info("No timeframe restriction found in config collection. Allowing all timeframes.")
-    return None, "ALL"
+    default_str = "days/1, weeks/1, months/6"
+    default_set = {"days/1", "weeks/1", "months/6", "1d", "1wk", "6mo", "daily", "weekly"}
+    logging.info("Defaulting allowed alert timeframes to market_zones standard: %s", default_str)
+    return default_set, default_str
 
 
 def is_timeframe_allowed(tf: str, allowed_set: Optional[Set[str]]) -> bool:
